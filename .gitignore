@@ -10,3 +10,9 @@ results/
 *.hdf5
 *.npy
 .DS_Store
+.venv/
+.env.cluster
+slurm-*.out
+*.faiss
+*.bin
+*.npz
