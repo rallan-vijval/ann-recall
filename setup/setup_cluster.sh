@@ -22,7 +22,9 @@ echo "== Python: $($PYTHON --version) at $(command -v $PYTHON)"
 "$PYTHON" - <<'PY'
 import sys
 if sys.version_info < (3, 9):
-    sys.exit("Python >= 3.9 needed. Try PYTHON=python3.11 bash setup/setup_cluster.sh, or `module avail python`.")
+    sys.exit("Python >= 3.9 needed (3.10+ recommended). Try PYTHON=python3.11 bash setup/setup_cluster.sh")
+if sys.version_info < (3, 10):
+    print("WARNING: Python 3.9 works but gets an older faiss-cpu; 3.10+ is recommended.")
 PY
 
 if [[ ! -d "$VENV" ]]; then
@@ -34,6 +36,11 @@ source "$VENV/bin/activate"
 pip install --no-cache-dir --upgrade pip wheel
 pip install --no-cache-dir -r "$REPO/requirements.txt"
 pip install --no-cache-dir -e "$REPO"
+# hnswlib has no prebuilt wheels on PyPI, so it compiles from source (needs g++).
+# It is optional: only used to cross-check FAISS results.
+if ! pip install --no-cache-dir "hnswlib>=0.8"; then
+  echo "WARNING: hnswlib failed to build; continuing without it (FAISS backend still works)."
+fi
 
 mkdir -p "$REPO/logs"
 

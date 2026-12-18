@@ -30,7 +30,7 @@ measurement harness everything else will be compared against.
 Log in to a compute server (jobs are submitted from these, never run heavy work on them):
 
 ```bash
-ssh <utorid>@comps0.cs.toronto.edu        # comps0..comps3 all work
+ssh <cs-username>@comps0.cs.toronto.edu   # your CS account name; comps0..comps3 all work
 git clone https://github.com/rallan-vijval/ann-recall.git ~/ann-recall
 cd ~/ann-recall
 ```

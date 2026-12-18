@@ -5,7 +5,8 @@ pandas>=2.0          # result tables
 
 # ANN libraries
 faiss-cpu>=1.8       # HNSW with per-query search statistics + exact ground truth
-hnswlib>=0.8         # second HNSW implementation, for cross-checking
+# hnswlib (second HNSW implementation, for cross-checking) is installed separately by
+# setup/setup_cluster.sh because PyPI only ships its source code, which needs a C++ compiler.
 
 # Data formats
 h5py>=3.9            # ann-benchmarks HDF5 files (SIFT1M, GloVe-100)

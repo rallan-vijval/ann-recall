@@ -36,14 +36,17 @@ def main() -> None:
 
     import faiss
     import h5py
-    import hnswlib
+    try:
+        import hnswlib
+    except ImportError:
+        hnswlib = None
     import numpy as np
     import pandas
     import scipy
 
     print(f"host={platform.node()} python={platform.python_version()} cpus={os.cpu_count()} "
           f"slurm_job={os.environ.get('SLURM_JOB_ID', '-')} slurm_cpus={os.environ.get('SLURM_CPUS_PER_TASK', '-')}")
-    print(f"numpy={np.__version__} faiss={faiss.__version__} hnswlib={getattr(hnswlib, '__version__', '?')} "
+    print(f"numpy={np.__version__} faiss={faiss.__version__} hnswlib={'missing' if hnswlib is None else getattr(hnswlib, '__version__', 'ok')} "
           f"h5py={h5py.__version__} scipy={scipy.__version__} pandas={pandas.__version__} "
           f"faiss_threads={faiss.omp_get_max_threads()}")
 
@@ -59,11 +62,14 @@ def main() -> None:
 
     run(["scripts/download_data.py", "synthetic", "--force", "--k-gt", "50"], env)
     run(["scripts/build_index.py", "synthetic", "--M", "16", "--efc", "100"], env)
-    run(["scripts/build_index.py", "synthetic", "--M", "16", "--efc", "100", "--backend", "hnswlib"], env)
     run(["scripts/run_baseline.py", "synthetic", "--M", "16", "--efc", "100", "--efs", "10,20,40,80,160",
          "--targets", "0.9,0.95", "--max-queries", "500"], env)
-    run(["scripts/run_baseline.py", "synthetic", "--M", "16", "--efc", "100", "--backend", "hnswlib",
-         "--efs", "10,40,160", "--max-queries", "300"], env)
+    if hnswlib is not None:
+        run(["scripts/build_index.py", "synthetic", "--M", "16", "--efc", "100", "--backend", "hnswlib"], env)
+        run(["scripts/run_baseline.py", "synthetic", "--M", "16", "--efc", "100", "--backend", "hnswlib",
+             "--efs", "10,40,160", "--max-queries", "300"], env)
+    else:
+        print("\nhnswlib not installed: skipping the hnswlib backend checks")
     run(["scripts/make_shifted_queries.py", "synthetic", "noise", "--n", "500", "--k-gt", "50"], env)
     run(["scripts/make_shifted_queries.py", "synthetic", "topic", "--clusters", "10", "--n", "500", "--k-gt", "50"], env)
     run(["scripts/run_baseline.py", "synthetic", "--M", "16", "--efc", "100", "--efs", "10,40,160",
