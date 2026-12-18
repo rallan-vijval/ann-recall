@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+data/
+logs/
+results/
+*.fvecs
+*.ivecs
+*.bvecs
+*.hdf5
+*.npy
+.DS_Store

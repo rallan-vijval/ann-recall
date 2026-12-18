@@ -1,0 +1,18 @@
+# Core numerics
+numpy>=1.24
+scipy>=1.10          # sparse filter metadata (YFCC filtered track)
+pandas>=2.0          # result tables
+
+# ANN libraries
+faiss-cpu>=1.8       # HNSW with per-query search statistics + exact ground truth
+hnswlib>=0.8         # second HNSW implementation, for cross-checking
+
+# Data formats
+h5py>=3.9            # ann-benchmarks HDF5 files (SIFT1M, GloVe-100)
+
+# Later stages of the project (DARTH-style recall predictor)
+lightgbm>=4.0
+scikit-learn>=1.3
+
+# Plots
+matplotlib>=3.7
