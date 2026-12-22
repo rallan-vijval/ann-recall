@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""End-to-end smoke test on a tiny synthetic dataset (no downloads, ~1 minute on 4 cores).
+"""End-to-end smoke test on a tiny synthetic dataset (no downloads, ~2 minutes on 4 cores).
 
 Checks that the libraries import, that both HNSW backends build and search, that
 recall is measured correctly against brute force, and that every script runs.
@@ -74,6 +74,18 @@ def main() -> None:
     run(["scripts/make_shifted_queries.py", "synthetic", "topic", "--clusters", "10", "--n", "500", "--k-gt", "50"], env)
     run(["scripts/run_baseline.py", "synthetic", "--M", "16", "--efc", "100", "--efs", "10,40,160",
          "--eval-stream", "noise_ramp_0.3", "--max-queries", "500"], env)
+    # DARTH: train the recall predictor, evaluate it, and the stream report (small settings)
+    darth = ["--M", "16", "--efc", "100"]
+    run(["scripts/train_darth.py", "synthetic", *darth, "--k", "50", "--ef", "256", "--max-queries", "400",
+         "--workers", "2"], env)
+    run(["scripts/train_darth.py", "synthetic", *darth, "--k", "50", "--ef", "256", "--max-queries", "400",
+         "--workers", "2", "--seen-only", "topic_shift_c10"], env)
+    run(["scripts/run_darth.py", "synthetic", *darth, "--model", "k50_ef256", "--max-queries", "200",
+         "--targets", "0.9,0.95", "--deltas", "0,0.02", "--workers", "2"], env)
+    run(["scripts/run_darth.py", "synthetic", *darth, "--model", "k50_ef256_seen-topic_shift_c10",
+         "--eval-stream", "topic_shift_c10", "--targets", "0.9", "--workers", "2"], env)
+    run(["scripts/stream_report.py", "synthetic", "topic_shift_c10", *darth, "--model",
+         "k50_ef256_seen-topic_shift_c10", "--window", "100"], env)
 
     # sanity: recall at large ef should be near-perfect on this easy data
     os.environ.update({k: v for k, v in env.items() if k.startswith("ANN_")})
@@ -87,6 +99,22 @@ def main() -> None:
           f"(n_base={ds.meta['n_base']})")
     assert top > 0.97, f"recall at high ef unexpectedly low ({top:.3f})"
     assert top >= low, "recall should not decrease with ef"
+
+    # the Python search loop (used by DARTH) must return exactly what FAISS returns
+    import faiss
+
+    from annrecall.graph import HNSWGraph
+    from annrecall.hnsw import HNSWIndex
+
+    idx = HNSWIndex.load(os.path.join(ds.path, "indexes", "hnsw_faiss_M16_efc100")).index
+    g = HNSWGraph(idx, ds.base(mmap=False), ds.metric)
+    q = ds.queries("test")[:100]
+    p = faiss.SearchParametersHNSW()
+    p.efSearch = 40
+    _, I_f = idx.search(q, 10, params=p)
+    same = np.mean([len(set(g.search(q[i], 10, 40)[0]) & set(I_f[i])) / 10 for i in range(len(q))])
+    print(f"Python search vs FAISS at ef=40: {same:.4f} of results identical")
+    assert same > 0.99, "Python HNSW search does not match FAISS"
     print("\nSMOKE TEST PASSED")
     if tmp:
         import shutil

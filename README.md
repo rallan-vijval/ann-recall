@@ -8,8 +8,8 @@ This project asks whether that promise still holds when the query workload shift
 (noise, cross-modal queries, topic drift, filters), and tests an audited online
 controller that widens or narrows a stopping margin to keep the violation rate near α.
 
-This repository currently contains **stage 1**: data, HNSW baselines, and the
-measurement harness everything else will be compared against.
+This repository contains **stage 1** (data, HNSW baselines, the measurement harness)
+and **stage 2** (a Python reimplementation of DARTH, see section 5).
 
 | Piece | File |
 | --- | --- |
@@ -17,6 +17,9 @@ measurement harness everything else will be compared against.
 | Build an HNSW index (FAISS or hnswlib) | `scripts/build_index.py` |
 | efSearch sweep, per-query recall/cost, recall-contract baselines | `scripts/run_baseline.py` |
 | Shifted query streams (S1 noise, S2 cross-modal, S3 topic drift) | `scripts/make_shifted_queries.py` |
+| DARTH: train the recall predictor | `scripts/train_darth.py` |
+| DARTH: evaluate early stopping vs plain HNSW and an oracle | `scripts/run_darth.py` |
+| Violation rate along a shifted stream (table + plot) | `scripts/stream_report.py` |
 | End-to-end check on synthetic data | `scripts/smoke_test.py` |
 | Slurm job files | `jobs/` |
 | Library code (I/O, ground truth, HNSW wrapper, metrics) | `annrecall/` |
@@ -54,7 +57,7 @@ If the default `python3` is older than 3.9, run `PYTHON=python3.11 bash setup/se
 
 To work interactively on a comps server: `source ~/venvs/ann-recall/bin/activate && source .env.cluster`.
 
-### 1.3 Smoke test (about 1 minute)
+### 1.3 Smoke test (about 2 minutes)
 
 ```bash
 sbatch jobs/smoke_test.sh
@@ -197,19 +200,44 @@ Rt = 1.0. DARTH reports k in {10, 25, 50, 75, 100}; use `--k 50` or `--k 100` to
 
 ---
 
-## 5. Next stages (from the proposal)
+## 5. DARTH (stage 2)
 
-1. **Reproduce DARTH** ([paper](https://arxiv.org/abs/2505.19001), [project page with code link](https://mchatzakis.github.io/declarative-recall/)).
-   Its C++ search loop logs features during the search and stops on a LightGBM prediction.
-   If it is hard to build or extend on the cluster, the proposal's fallback is to reimplement
-   the search loop in Python over the FAISS graph (`faiss.vector_to_array(index.hnsw.neighbors)` and `index.hnsw.offsets` give the neighbour lists).
-   The ef sweep matrices here already give LAET-style labels (the per-query ef needed for each target).
-2. **RQ1:** run DARTH and the baselines above on every stream and plot `windowed_violation_rate`
-   along the stream.
-3. **RQ2:** the audited controller. Stop when predicted recall ≥ Rt + δ; on about 1% of queries
-   compute exact recall r and update `δ ← max(0, δ + γ(1[r < Rt] − α))`.
-4. **RQ3:** report the speedup kept after audit cost, and recovery time after the topic switch.
-5. **S4 filters** on `yfcc10m-filtered` (raw files already downloadable; readers in `annrecall/io.py`).
+FAISS's search cannot be paused or inspected, so `annrecall/graph.py` reads the graph FAISS
+built and runs the same HNSW search in Python (the smoke test checks that it returns exactly
+FAISS's results). While it runs it keeps DARTH's 11 features up to date (search steps,
+distance computations, result-set updates, first/closest/k-th distances, mean, variance,
+median and quartiles of the current top-k distances) and, when ground truth is supplied,
+the true recall of the current top-k.
+
+```bash
+sbatch jobs/darth_sift1m.sh          # after jobs/pipeline_sift1m.sh has finished
+```
+
+which runs:
+
+1. `train_darth.py`: full searches (efSearch 1024, k 50) on the 10k training queries, logging
+   features and true recall after every expansion; LightGBM with DARTH's settings (100 trees,
+   learning rate 0.1). 10% of training queries are held out to report MAE and R².
+   A second model uses only the "seen" clusters of the topic-shift stream (`--seen-only`).
+2. `run_darth.py`: for each target Rt, compares **plain** HNSW (no early stop), the **oracle**
+   (stops when the true recall first reaches Rt) and **DARTH** (stops when predicted recall
+   ≥ Rt + δ). `--deltas` tries fixed safety margins δ; δ = 0 is DARTH as published.
+3. `stream_report.py`: violation rate per segment of a shifted stream and a windowed plot.
+
+Outputs: models in `results/<ds>/<index>/darth_models/<model>/`, evaluations in
+`results/<ds>/<index>/<split>/darth/<model>/{summary.csv, perquery.npz, stream_report.*}`.
+
+Deliberate differences from the paper: training rows are logged per expansion (not per
+distance computation) and capped at 300 per query; the check interval follows the paper's
+formula with ipi = dists(Rt)/2 and mpi = dists(Rt)/10.
+
+### Next stages
+
+1. **RQ2:** the audited controller. Stop when predicted recall ≥ Rt + δ; on a small share of
+   queries compute exact recall r and update `δ ← max(0, δ + γ(1[r < Rt] − α))`.
+   Note: an additive margin saturates when Rt + δ reaches 1 (the search then never stops early).
+2. **RQ3:** speedup kept after audit cost, and recovery time after the topic switch.
+3. **S2 cross-modal** on `t2i1m`, and **S4 filters** on `yfcc10m-filtered` (raw files downloadable).
 
 ---
 
@@ -222,6 +250,9 @@ annrecall/            library code
   groundtruth.py      exact k-NN with FAISS brute force (chunked, works on memory-mapped data)
   hnsw.py             HNSW wrapper: build/save/load, batched search, per-query search with ndis/hops/latency
   metrics.py          Recall@k, contract summary (violation rate etc.), windowed violations, oracle ef
+  graph.py            HNSW search in Python over the FAISS graph, with live DARTH features and recall
+  darth.py            DARTH training rows, LightGBM predictor, DARTH and oracle stop rules
+  parallel.py         run per-query Python work on all Slurm cores
 scripts/              command-line entry points (each has --help)
 jobs/                 sbatch files; common.sh is sourced by all of them
 setup/                cluster setup and scratch migration
