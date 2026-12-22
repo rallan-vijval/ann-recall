@@ -16,3 +16,4 @@ slurm-*.out
 *.faiss
 *.bin
 *.npz
+*.egg-info/
