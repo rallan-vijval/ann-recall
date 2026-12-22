@@ -86,6 +86,9 @@ def main() -> None:
          "--eval-stream", "topic_shift_c10", "--targets", "0.9", "--workers", "2"], env)
     run(["scripts/stream_report.py", "synthetic", "topic_shift_c10", *darth, "--model",
          "k50_ef256_seen-topic_shift_c10", "--window", "100"], env)
+    run(["scripts/run_controller.py", "synthetic", *darth, "--model", "k50_ef256_seen-topic_shift_c10",
+         "--eval-stream", "topic_shift_c10", "--targets", "0.9", "--alphas", "0.1", "--audit-rates", "0.1",
+         "--seeds", "1", "--cold", "--window", "100", "--workers", "2"], env)
 
     # sanity: recall at large ef should be near-perfect on this easy data
     os.environ.update({k: v for k, v in env.items() if k.startswith("ANN_")})

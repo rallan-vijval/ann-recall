@@ -9,7 +9,8 @@ This project asks whether that promise still holds when the query workload shift
 controller that widens or narrows a stopping margin to keep the violation rate near α.
 
 This repository contains **stage 1** (data, HNSW baselines, the measurement harness)
-and **stage 2** (a Python reimplementation of DARTH, see section 5).
+**stage 2** (a Python reimplementation of DARTH, section 5) and **stage 3** (the audited
+controller, section 6).
 
 | Piece | File |
 | --- | --- |
@@ -20,6 +21,7 @@ and **stage 2** (a Python reimplementation of DARTH, see section 5).
 | DARTH: train the recall predictor | `scripts/train_darth.py` |
 | DARTH: evaluate early stopping vs plain HNSW and an oracle | `scripts/run_darth.py` |
 | Violation rate along a shifted stream (table + plot) | `scripts/stream_report.py` |
+| Audited adaptive margin (ACI) vs DARTH and a static margin | `scripts/run_controller.py` |
 | End-to-end check on synthetic data | `scripts/smoke_test.py` |
 | Slurm job files | `jobs/` |
 | Library code (I/O, ground truth, HNSW wrapper, metrics) | `annrecall/` |
@@ -231,17 +233,36 @@ Deliberate differences from the paper: training rows are logged per expansion (n
 distance computation) and capped at 300 per query; the check interval follows the paper's
 formula with ipi = dists(Rt)/2 and mpi = dists(Rt)/10.
 
+## 6. The audited controller (stage 3, RQ2/RQ3)
+
+```bash
+sbatch jobs/controller_sift1m.sh     # after jobs/darth_sift1m.sh has finished
+```
+
+`scripts/run_controller.py` stops each search when DARTH's predicted recall p satisfies
+`1 − p ≤ (1 − Rt)·exp(−δ)`. The margin is on the shortfall scale because an additive margin
+(stop when p ≥ Rt + δ) switches early stopping off entirely once Rt + δ reaches 1, which the
+SIFT1M DARTH runs showed. Methods differ only in how δ is chosen:
+
+| Method | δ |
+| --- | --- |
+| `darth` | 0 (DARTH as published) |
+| `static` | fixed: smallest grid value whose violation rate on held-out training queries is ≤ α |
+| `aci` | starts at the static value; each query is audited with probability ρ (a full search at the model's efSearch is the answer key) and `δ ← clip(δ + γ(1[r < Rt] − α))` |
+| `aci_cold` | like `aci` but starting from δ = 0 (`--cold`) |
+
+Served answers are scored against exact ground truth; the controller only sees its audits.
+Costs are reported as search, audit and total distance computations per query, plus the
+recovery time after the topic switch. `--audit-ef` uses a cheaper, noisier answer key.
+
 ### Next stages
 
-1. **RQ2:** the audited controller. Stop when predicted recall ≥ Rt + δ; on a small share of
-   queries compute exact recall r and update `δ ← max(0, δ + γ(1[r < Rt] − α))`.
-   Note: an additive margin saturates when Rt + δ reaches 1 (the search then never stops early).
-2. **RQ3:** speedup kept after audit cost, and recovery time after the topic switch.
-3. **S2 cross-modal** on `t2i1m`, and **S4 filters** on `yfcc10m-filtered` (raw files downloadable).
+1. GloVe-100 (`bash jobs/pipeline_sift1m.sh glove100`, then the DARTH and controller jobs with `glove100`).
+2. **S2 cross-modal** on `t2i1m`, and **S4 filters** on `yfcc10m-filtered` (raw files downloadable).
 
 ---
 
-## 6. Repository layout
+## 7. Repository layout
 
 ```
 annrecall/            library code
@@ -251,7 +272,7 @@ annrecall/            library code
   hnsw.py             HNSW wrapper: build/save/load, batched search, per-query search with ndis/hops/latency
   metrics.py          Recall@k, contract summary (violation rate etc.), windowed violations, oracle ef
   graph.py            HNSW search in Python over the FAISS graph, with live DARTH features and recall
-  darth.py            DARTH training rows, LightGBM predictor, DARTH and oracle stop rules
+  darth.py            DARTH training rows, LightGBM predictor, DARTH and oracle stop rules, shortfall margin
   parallel.py         run per-query Python work on all Slurm cores
 scripts/              command-line entry points (each has --help)
 jobs/                 sbatch files; common.sh is sourced by all of them

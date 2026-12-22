@@ -141,7 +141,8 @@ def main() -> None:
     }
     darth.save_model(out, booster, meta)
     np.savez_compressed(os.path.join(out, "train_logs.npz"), first_ndis=first, final_recall=frec,
-                        final_ndis=fnd, recall_grid=darth.RECALL_GRID, train_query_ids=sel)
+                        final_ndis=fnd, recall_grid=darth.RECALL_GRID, train_query_ids=sel,
+                        val_query_ids=sel[val_q])
     log(f"dists(Rt): " + ", ".join(f"{r}: {dists[r]:.0f}" for r in ("0.80", "0.90", "0.95", "0.99")))
     log(f"model saved to {out}")
 

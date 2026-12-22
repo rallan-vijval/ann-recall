@@ -110,18 +110,31 @@ class OracleStopper:
         return st.hits >= self.target * st.k - 1e-9
 
 
+def shortfall_goal(target: float, delta: float) -> float:
+    """Stopping threshold with the margin on the shortfall scale.
+
+    Stop when the predicted shortfall 1 - p is at most (1 - Rt) * exp(-delta), i.e. when
+    p >= 1 - (1 - Rt) * exp(-delta). delta = 0 is plain DARTH; delta > 0 is stricter,
+    delta < 0 looser. Unlike the additive goal Rt + delta, this never reaches 1, so a large
+    margin makes searches longer instead of switching early stopping off entirely.
+    """
+    return 1.0 - (1.0 - target) * float(np.exp(-delta))
+
+
 class DarthStopper:
     """DARTH's early-termination rule.
 
     Asks the model for a recall prediction every `interval` distance computations; stops
-    when the prediction is at least Rt + delta. After each call the next interval is
-        mpi + (ipi - mpi) * (Rt + delta - prediction),  clipped to [mpi, ipi],
-    so checks get more frequent as the prediction approaches the target.
+    when the prediction is at least the goal (default Rt + delta; pass `goal` to use another
+    margin, e.g. shortfall_goal). After each call the next interval is
+        mpi + (ipi - mpi) * (goal - prediction),  clipped to [mpi, ipi],
+    so checks get more frequent as the prediction approaches the goal.
     """
 
-    def __init__(self, booster, target: float, ipi: float, mpi: float, delta: float = 0.0):
+    def __init__(self, booster, target: float, ipi: float, mpi: float, delta: float = 0.0,
+                 goal: float | None = None):
         self.booster = booster
-        self.goal = target + delta
+        self.goal = goal if goal is not None else target + delta
         self.ipi = max(1.0, float(ipi))
         self.mpi = max(1.0, min(float(mpi), self.ipi))
         self.next_check = self.ipi
