@@ -76,9 +76,9 @@ or step by step:
 sbatch jobs/download_data.sh sift1m                      # download + exact ground truth
 sbatch jobs/build_index.sh sift1m --M 32 --efc 200       # HNSW build, 16 cores
 sbatch jobs/make_streams.sh sift1m                       # S1 noise + S3 topic-drift streams
-sbatch jobs/run_baseline.sh sift1m                       # sweep + contract table
-sbatch jobs/run_baseline.sh sift1m --eval-stream noise_ramp_0.3
-sbatch jobs/run_baseline.sh sift1m --eval-stream topic_shift_c20
+sbatch jobs/run_baseline.sh sift1m --k 50                # sweep + contract table (k=50 for targets >= 0.95)
+sbatch jobs/run_baseline.sh sift1m --k 50 --eval-stream noise_ramp_0.3
+sbatch jobs/run_baseline.sh sift1m --k 50 --eval-stream topic_shift_c20
 ```
 
 Results land in `results/<dataset>/<index-tag>/<test|stream>/` inside the repo (small CSV/NPZ files;

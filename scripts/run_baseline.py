@@ -2,7 +2,7 @@
 """Baseline HNSW experiment: efSearch sweep + per-query recall + recall-contract baselines.
 
     python scripts/run_baseline.py sift1m
-    python scripts/run_baseline.py sift1m --k 10 --targets 0.9,0.95,0.99
+    python scripts/run_baseline.py sift1m --k 50 --targets 0.9,0.95,0.99   # use k>=50 for targets >= 0.95
     python scripts/run_baseline.py t2i1m --eval-stream image_queries
 
 What it does
@@ -117,7 +117,7 @@ def main() -> None:
     ap.add_argument("--M", type=int, default=32)
     ap.add_argument("--efc", type=int, default=200)
     ap.add_argument("--backend", choices=["faiss", "hnswlib"], default="faiss")
-    ap.add_argument("--k", type=int, default=10, help="Recall@k")
+    ap.add_argument("--k", type=int, default=10, help="Recall@k (use 50 or 100 when any target is >= 0.95)")
     ap.add_argument("--efs", default=DEFAULT_EFS, help="comma-separated efSearch grid")
     ap.add_argument("--targets", default="0.80,0.90,0.95,0.99", help="declared recall targets Rt")
     ap.add_argument("--alpha", type=float, default=0.10, help="allowed violation rate for fixed_ef_alpha")
@@ -129,6 +129,12 @@ def main() -> None:
     args = ap.parse_args()
 
     efs = sorted(int(e) for e in args.efs.split(","))
+    # HNSW search uses max(ef, k), so ef values below k would all repeat the ef=k search.
+    dropped = [e for e in efs if e < args.k]
+    efs = [e for e in efs if e >= args.k]
+    if dropped:
+        efs = sorted(set([args.k] + efs))
+        log(f"efSearch values below k={args.k} would repeat the ef=k search; dropped {dropped}, grid is now {efs}")
     targets = [float(t) for t in args.targets.split(",")]
     ds = Dataset.load(args.dataset, args.root)
     params = HNSWParams(args.M, args.efc, args.backend)

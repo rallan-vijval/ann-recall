@@ -11,7 +11,7 @@
 # efSearch sweep + recall-contract baselines. The per-query loop is single-threaded,
 # so extra cores only speed up the batched QPS measurement. Build the index first
 # (jobs/build_index.sh) so this job does not spend its cores on building.
-#   sbatch jobs/run_baseline.sh sift1m
-#   sbatch jobs/run_baseline.sh sift1m --eval-stream noise_ramp_0.3
+#   sbatch jobs/run_baseline.sh sift1m --k 50
+#   sbatch jobs/run_baseline.sh sift1m --k 50 --eval-stream noise_ramp_0.3
 source "${SLURM_SUBMIT_DIR:-.}/jobs/common.sh"
 python scripts/run_baseline.py "${@:-sift1m}"
