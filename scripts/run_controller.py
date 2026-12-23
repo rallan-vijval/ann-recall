@@ -106,7 +106,10 @@ def _run(cfg: dict):
     """One pass over the stream with one margin policy. Sequential: delta depends on history."""
     Q, GT, k = G["Q"], G["GT"], G["k"]
     n = len(Q)
-    rng = np.random.default_rng(cfg["seed"])
+    # Audit coin flips get their own random stream. Seeding with the bare seed (0, 1, 2) would
+    # reproduce the exact uniforms make_shifted_queries.py used to build the stream (also seed 0):
+    # on crossmodal_ramp, seed 0 then audited almost only text queries.
+    rng = np.random.default_rng([cfg["seed"], 7919])
     delta = cfg["delta0"]
     rec = np.empty(n, dtype="float32")
     nd = np.empty(n, dtype="int32")
