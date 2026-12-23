@@ -164,6 +164,8 @@ def main() -> None:
     ap.add_argument("--audit-ef", type=int, default=0,
                     help="efSearch of the audit search (default: the model's ef). A smaller value is a "
                          "cheaper but noisier answer key; results then go to controller/<model>_auditef<N>")
+    ap.add_argument("--tag", default="", help="suffix for the output folder, to keep runs with other "
+                    "settings apart: controller/<model>[...]_<tag>")
     ap.add_argument("--window", type=int, default=500, help="window for recovery time and plots")
     ap.add_argument("--recovery-tol", type=float, default=0.02)
     ap.add_argument("--max-queries", type=int, default=0)
@@ -297,7 +299,8 @@ def main() -> None:
     df = pd.DataFrame(rows)
     out = os.path.join(res_dir, split, "controller",
                        args.model + (f"_auditef{audit_ef}" if audit_ef != meta["ef"] else "")
-                       + (f"_gamma{args.gamma:g}" if args.gamma != 0.1 else ""))
+                       + (f"_gamma{args.gamma:g}" if args.gamma != 0.1 else "")
+                       + (f"_{args.tag}" if args.tag else ""))
     os.makedirs(out, exist_ok=True)
     df.to_csv(os.path.join(out, "summary.csv"), index=False)
     np.savez_compressed(os.path.join(out, "perquery.npz"), plain_ndis=plain_nd, plain_recall=plain_rec,
