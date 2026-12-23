@@ -167,6 +167,10 @@ def main() -> None:
     ap.add_argument("--audit-ef", type=int, default=0,
                     help="efSearch of the audit search (default: the model's ef). A smaller value is a "
                          "cheaper but noisier answer key; results then go to controller/<model>_auditef<N>")
+    ap.add_argument("--audit-exact", action="store_true",
+                    help="audit against the stored exact ground truth (an ideal, brute-force answer key; "
+                         "audit cost counted as n_base distance computations). Results go to "
+                         "controller/<model>_auditexact")
     ap.add_argument("--tag", default="", help="suffix for the output folder, to keep runs with other "
                     "settings apart: controller/<model>[...]_<tag>")
     ap.add_argument("--window", type=int, default=500, help="window for recovery time and plots")
@@ -249,7 +253,12 @@ def main() -> None:
     log(f"{split}: {n} queries; full searches (ef={meta['ef']}) for the plain reference and audit key")
     plain_ids, plain_nd, plain_rec = full_searches(meta["ef"])
     log(f"  plain: mean ndis {plain_nd.mean():.0f}, mean recall {plain_rec.mean():.4f}")
-    if audit_ef == meta["ef"]:
+    if args.audit_exact:
+        audit_ids = np.ascontiguousarray(GT[:, : meta["k"]])
+        audit_nd = np.full(n, int(ds.meta["n_base"]), dtype="int64")
+        audit_rec = np.ones(n)
+        log(f"  audit answer key: exact ground truth (cost counted as {ds.meta['n_base']:,} per audit)")
+    elif audit_ef == meta["ef"]:
         audit_ids, audit_nd, audit_rec = plain_ids, plain_nd, plain_rec
     else:
         audit_ids, audit_nd, audit_rec = full_searches(audit_ef)
@@ -301,7 +310,8 @@ def main() -> None:
         })
     df = pd.DataFrame(rows)
     out = os.path.join(res_dir, split, "controller",
-                       args.model + (f"_auditef{audit_ef}" if audit_ef != meta["ef"] else "")
+                       args.model + ("_auditexact" if args.audit_exact
+                                     else f"_auditef{audit_ef}" if audit_ef != meta["ef"] else "")
                        + (f"_gamma{args.gamma:g}" if args.gamma != 0.1 else "")
                        + (f"_{args.tag}" if args.tag else ""))
     os.makedirs(out, exist_ok=True)
@@ -352,7 +362,7 @@ def main() -> None:
         fig.savefig(os.path.join(out, f"controller_alpha{a:.2f}.png"), dpi=130)
         plt.close(fig)
     with open(os.path.join(out, "config.json"), "w") as f:
-        json.dump({**vars(args), "split": split, "audit_ef": audit_ef, "static_delta": {f"{t}_{a}": v for (t, a), v in static.items()},
+        json.dump({**vars(args), "split": split, "audit_ef": "exact" if args.audit_exact else audit_ef, "static_delta": {f"{t}_{a}": v for (t, a), v in static.items()},
                    "model_meta": meta}, f, indent=2, default=str)
     log(f"results written to {out}")
 
