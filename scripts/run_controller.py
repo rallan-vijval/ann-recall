@@ -29,7 +29,8 @@ audit alternative would cost n_base distance computations per audit (column
 `audit_ndis_bruteforce`).
 
 Outputs in results/<dataset>/<index-tag>/<split>/controller/<model>/:
-  summary.csv         one row per (target, alpha, method, audit rate, gamma, seed)
+  summary.csv         one row per (target, alpha, method, audit rate, gamma, seed); for streams with
+                      a two-valued label (S2: 1 = text, 0 = image query) also viol_label0/1
   summary_mean.csv    averaged over seeds
   perquery.npz        per-query recall, ndis, delta and audit flags for every run
   controller_*.png    windowed violation rate and delta along the stream (seed 0)
@@ -154,7 +155,8 @@ def main() -> None:
     ap.add_argument("--targets", default="0.90,0.95,0.99")
     ap.add_argument("--alphas", default="0.05,0.10", help="allowed violation rates")
     ap.add_argument("--audit-rates", default="0.01,0.05,0.10")
-    ap.add_argument("--gamma", type=float, default=0.1, help="ACI step size")
+    ap.add_argument("--gamma", type=float, default=0.1,
+                    help="ACI step size (non-default values go to controller/<model>_gamma<g>)")
     ap.add_argument("--seeds", type=int, default=3, help="repeats with different audit samples")
     ap.add_argument("--delta-min", type=float, default=-2.0)
     ap.add_argument("--delta-max", type=float, default=5.0)
@@ -195,7 +197,13 @@ def main() -> None:
     todo = [(t, d) for t in targets for d in DELTA_GRID
             if not ((np.isclose(cal["target"], t)) & (np.isclose(cal["delta"], d))).any()]
     if todo:
-        G.update(Qc=ds.queries("train")[cal_ids].astype("float32"), GTc=ds.groundtruth("train")[0][cal_ids])
+        src = meta.get("train_source", "train")
+        if src.startswith("stream:"):
+            st = ds.stream(src.split(":", 1)[1])
+            Qsrc, GTsrc = st["queries"], st["gt_I"]
+        else:
+            Qsrc, GTsrc = ds.queries("train"), ds.groundtruth("train")[0]
+        G.update(Qc=np.ascontiguousarray(Qsrc[cal_ids], dtype="float32"), GTc=GTsrc[cal_ids])
         log(f"static calibration: {len(cal_ids)} held-out training queries x {len(todo)} (target, delta) pairs")
         new = parallel_map(_calib, todo, args.workers, initializer=_init_worker, initargs=(mpath,))
         cal = pd.concat([cal, pd.DataFrame(new)], ignore_index=True).sort_values(["target", "delta"])
@@ -209,15 +217,19 @@ def main() -> None:
 
     # ---- evaluation stream
     split = args.eval_stream or "test"
+    labels = None
     if args.eval_stream:
         s = ds.stream(args.eval_stream)
         Q, GT = s["queries"], s["gt_I"]
+        if "labels" in s and len(np.unique(s["labels"])) == 2:   # e.g. S2: 1 = text, 0 = image query
+            labels = s["labels"]
         with open(os.path.join(ds.stream_dir(args.eval_stream), "info.json")) as f:
             info = json.load(f)
     else:
         Q, GT, info = ds.queries("test"), ds.groundtruth("test")[0], {}
     if args.max_queries:
         Q, GT = Q[: args.max_queries], GT[: args.max_queries]
+        labels = labels[: args.max_queries] if labels is not None else None
     Q = np.ascontiguousarray(Q, dtype="float32")
     n = len(Q)
     G.update(Q=Q, GT=GT)
@@ -272,6 +284,8 @@ def main() -> None:
             "viol_1st_half" if "switch_at" not in info else "viol_before_switch": float(viol[:switch].mean()),
             f"viol_{half_name.replace(' ', '_')}": float(viol[switch:].mean()),
             "viol_last_fifth": float(viol[-n // 5:].mean()),
+            **({f"viol_label{int(v)}": float(viol[labels == v].mean()) for v in np.unique(labels)}
+               if labels is not None else {}),
             "mean_recall": float(rec.mean()), "p5_recall": float(np.percentile(rec, 5)),
             "search_ndis": float(nd.mean()), "audit_ndis": float(audit_cost),
             "total_ndis": float(nd.mean() + audit_cost),
@@ -282,7 +296,8 @@ def main() -> None:
         })
     df = pd.DataFrame(rows)
     out = os.path.join(res_dir, split, "controller",
-                       args.model + (f"_auditef{audit_ef}" if audit_ef != meta["ef"] else ""))
+                       args.model + (f"_auditef{audit_ef}" if audit_ef != meta["ef"] else "")
+                       + (f"_gamma{args.gamma:g}" if args.gamma != 0.1 else ""))
     os.makedirs(out, exist_ok=True)
     df.to_csv(os.path.join(out, "summary.csv"), index=False)
     np.savez_compressed(os.path.join(out, "perquery.npz"), plain_ndis=plain_nd, plain_recall=plain_rec,
@@ -291,7 +306,8 @@ def main() -> None:
     mean = df.drop(columns=["seed", "gamma"]).groupby(keys, sort=False).mean(numeric_only=True).reset_index()
     mean.to_csv(os.path.join(out, "summary_mean.csv"), index=False)
     show = [c for c in ["target", "alpha", "method", "audit_rate", "violation_rate", "viol_before_switch",
-                        "viol_after_switch", "viol_1st_half", "viol_2nd_half", "viol_last_fifth", "search_ndis",
+                        "viol_after_switch", "viol_1st_half", "viol_2nd_half", "viol_last_fifth",
+                        "viol_label0", "viol_label1", "search_ndis",
                         "audit_ndis", "total_ndis", "speedup_vs_plain", "delta_final", "recovery_queries"]
             if c in mean.columns]
     with pd.option_context("display.width", 250, "display.max_columns", 30, "display.float_format", "{:.3f}".format):

@@ -255,10 +255,18 @@ Served answers are scored against exact ground truth; the controller only sees i
 Costs are reported as search, audit and total distance computations per query, plus the
 recovery time after the topic switch. `--audit-ef` uses a cheaper, noisier answer key.
 
-### Next stages
+### More experiments
 
-1. GloVe-100 (`bash jobs/pipeline_sift1m.sh glove100`, then the DARTH and controller jobs with `glove100`).
-2. **S2 cross-modal** on `t2i1m`, and **S4 filters** on `yfcc10m-filtered` (raw files downloadable).
+| Job | What it runs |
+| --- | --- |
+| `bash jobs/pipeline_sift1m.sh glove100`, then `darth_sift1m.sh glove100` and `controller_sift1m.sh glove100` | the same study on GloVe-100 |
+| `jobs/gamma_ablation.sh` | ACI step size γ = 0.03 and 0.3 on the topic-shift stream |
+| `bash jobs/pipeline_sift1m.sh t2i1m`, then `sbatch jobs/s2_t2i.sh` | **S2 cross-modal**: DARTH trained on held-out *image* queries, evaluated on a stream that drifts from image to text queries; violations are reported separately for image (`viol_label0`) and text (`viol_label1`) queries |
+
+`train_darth.py --train-stream NAME --train-slice A:B` trains on part of a stream instead of the
+training queries (used for S2: `image_queries 10000:20000`; the S2 stream uses images 0:10000).
+
+Not done: **S4 filters** on `yfcc10m-filtered` (raw files downloadable).
 
 ---
 

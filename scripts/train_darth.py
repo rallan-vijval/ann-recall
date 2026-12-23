@@ -3,6 +3,7 @@
 
     python scripts/train_darth.py sift1m --k 50
     python scripts/train_darth.py sift1m --k 50 --seen-only topic_shift_c20     # for scenario S3
+    python scripts/train_darth.py t2i1m --k 50 --train-stream image_queries --train-slice 10000:20000 --tag k50_ef1024_img
 
 What it does
 ------------
@@ -16,6 +17,11 @@ What it does
 --seen-only STREAM trains only on training queries whose k-means cluster is in the
 "seen" half of a topic-shift stream (from make_shifted_queries.py ... topic), so the
 second half of that stream is genuinely new to the model.
+
+--train-stream NAME --train-slice A:B trains on queries A..B-1 of a stream instead of the
+training queries. For S2 on t2i1m this trains on held-out *image* queries (image_queries
+10000:20000), so the cross-modal stream (built from image_queries 0:10000 and text queries)
+starts in-distribution and drifts to text queries the model has never seen.
 
 Output: results/<dataset>/<index-tag>/darth_models/<tag>/{model.txt, meta.json, train_logs.npz}
 """
@@ -70,6 +76,9 @@ def main() -> None:
     ap.add_argument("--max-queries", type=int, default=0, help="cap on training queries (0 = all)")
     ap.add_argument("--seen-only", default=None, metavar="STREAM",
                     help="train only on training queries in the seen clusters of this topic stream")
+    ap.add_argument("--train-stream", default=None, metavar="NAME",
+                    help="train on queries from this stream instead of the training queries")
+    ap.add_argument("--train-slice", default=None, metavar="A:B", help="with --train-stream: use queries A..B-1")
     ap.add_argument("--n-estimators", type=int, default=100)
     ap.add_argument("--learning-rate", type=float, default=0.1)
     ap.add_argument("--workers", type=int, default=default_workers())
@@ -84,11 +93,21 @@ def main() -> None:
     log("reading the HNSW graph into Python")
     graph = HNSWGraph(index.index, ds.base(mmap=False), ds.metric)
 
-    Q = ds.queries("train").astype("float32")
-    GT = ds.groundtruth("train")[0]
+    if args.train_stream:
+        st = ds.stream(args.train_stream)
+        Q, GT = st["queries"].astype("float32"), st["gt_I"]
+        source = f"stream:{args.train_stream}"
+    else:
+        Q = ds.queries("train").astype("float32")
+        GT = ds.groundtruth("train")[0]
+        source = "train"
     if GT.shape[1] < args.k:
         sys.exit(f"ground truth has depth {GT.shape[1]} < k={args.k}")
     sel = np.arange(len(Q))
+    if args.train_slice:
+        a0, b0 = (int(x) for x in args.train_slice.split(":"))
+        sel = sel[a0:b0]
+        log(f"--train-slice {args.train_slice}: {len(sel)} queries from {source}")
     if args.seen_only:
         seen = np.load(os.path.join(ds.stream_dir(args.seen_only), "train_seen.npy"))
         sel = sel[seen]
@@ -132,7 +151,8 @@ def main() -> None:
     out = darth.model_dir(os.path.join(results_root(), ds.name, params.tag()), tag)
     meta = {
         "dataset": ds.name, "index": params.tag(), "metric": ds.metric, "k": args.k, "ef": args.ef,
-        "n_train_queries": int(len(Q)), "seen_only": args.seen_only, "rows": int(len(y)),
+        "n_train_queries": int(len(Q)), "seen_only": args.seen_only, "train_source": source,
+        "train_slice": args.train_slice, "rows": int(len(y)),
         "rows_per_query": args.rows_per_query, "n_estimators": args.n_estimators,
         "learning_rate": args.learning_rate, "features": FEATURE_NAMES, "validation": val,
         "feature_importance_gain": imp, "full_search": {"mean_recall": float(frec.mean()),

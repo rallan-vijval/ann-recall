@@ -204,7 +204,9 @@ def main() -> None:
     ap.add_argument("--root", default=None, help="data root (default: $ANN_DATA_DIR or newest scratch dir)")
     ap.add_argument("--n-train", type=int, default=10_000, help="number of training queries")
     ap.add_argument("--n-test", type=int, default=0, help="cap on test queries (0 = all)")
-    ap.add_argument("--n-image-queries", type=int, default=10_000, help="t2i1m: held-out image queries")
+    ap.add_argument("--n-image-queries", type=int, default=20_000,
+                    help="t2i1m: held-out image queries (first 10k feed the S2 stream, the rest can train "
+                         "an image-query DARTH model)")
     ap.add_argument("--k-gt", type=int, default=100, help="ground-truth depth")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--force", action="store_true", help="redo conversion even if meta.json exists (keeps raw/)")
