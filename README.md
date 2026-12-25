@@ -300,7 +300,7 @@ query stream (`test`, `noise_ramp_0.3`, `topic_shift_c20`, `crossmodal_ramp`). E
 `summary_mean.csv` (mean over the three audit seeds). `darth_models/` holds each LightGBM predictor
 (`model.txt`), its metadata and the static-margin calibration.
 
-The per-query files (`perquery.npz`, 85 MB in total) are not in git. Download `results_tar.gz` from the
+The per-query files (`perquery.npz`, 85 MB in total) are not in git. Download `results.tar.gz` from the
 repository's **Releases** page and extract it at the repository root; it fills in the same `results/`
 tree. The report's figures and tables are rebuilt from it with:
 
