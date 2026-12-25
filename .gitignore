@@ -17,3 +17,4 @@ slurm-*.out
 *.bin
 *.npz
 *.egg-info/
+.Rhistory
