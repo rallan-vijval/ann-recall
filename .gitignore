@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 data/
 logs/
-results/
+# results/: summaries are tracked; per-query *.npz files (ignored below) go in the GitHub release
 *.fvecs
 *.ivecs
 *.bvecs

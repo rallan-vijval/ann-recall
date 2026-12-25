@@ -1,0 +1,44 @@
+{
+  "dataset": "sift1m",
+  "M": 32,
+  "efc": 200,
+  "backend": "faiss",
+  "k": 50,
+  "efs": [
+    50,
+    64,
+    96,
+    128,
+    192,
+    256,
+    384,
+    512,
+    768,
+    1024
+  ],
+  "targets": [
+    0.8,
+    0.9,
+    0.95,
+    0.99
+  ],
+  "alpha": 0.1,
+  "max_queries": 0,
+  "eval_stream": "noise_ramp_0.3",
+  "no_per_query": false,
+  "root": null,
+  "out": null,
+  "index_build_seconds": 179.99249601364136,
+  "dataset_meta": {
+    "name": "sift1m",
+    "metric": "l2",
+    "dim": 128,
+    "n_base": 990000,
+    "n_test": 10000,
+    "n_train": 10000,
+    "k_gt": 100,
+    "created": "2026-12-22T13:18:49",
+    "source": "http://ann-benchmarks.com/sift-128-euclidean.hdf5",
+    "train_queries": "10000 base vectors held out (seed 0)"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "dataset": "t2i1m",
+  "M": 32,
+  "efc": 200,
+  "backend": "faiss",
+  "k": 50,
+  "efs": [
+    50,
+    64,
+    96,
+    128,
+    192,
+    256,
+    384,
+    512,
+    768,
+    1024
+  ],
+  "targets": [
+    0.8,
+    0.9,
+    0.95,
+    0.99
+  ],
+  "alpha": 0.1,
+  "max_queries": 0,
+  "eval_stream": null,
+  "no_per_query": false,
+  "root": null,
+  "out": null,
+  "index_build_seconds": 173.29033946990967,
+  "dataset_meta": {
+    "name": "t2i1m",
+    "metric": "ip",
+    "dim": 200,
+    "n_base": 1000000,
+    "n_test": 10000,
+    "n_train": 10000,
+    "k_gt": 100,
+    "created": "2026-12-23T09:30:25",
+    "source": "https://storage.yandexcloud.net/yandex-research/ann-datasets/T2I/",
+    "note": "base = first 1M image vectors; queries/train = text queries (cross-modal)"
+  }
+}

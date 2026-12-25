@@ -283,8 +283,41 @@ annrecall/            library code
   darth.py            DARTH training rows, LightGBM predictor, DARTH and oracle stop rules, shortfall margin
   parallel.py         run per-query Python work on all Slurm cores
 scripts/              command-line entry points (each has --help)
+  paper/              make_figures.py and make_tables.py for the final report
 jobs/                 sbatch files; common.sh is sourced by all of them
 setup/                cluster setup and scratch migration
 logs/                 Slurm output (git-ignored)
-results/              experiment outputs (git-ignored; commit the ones you want to keep with git add -f)
+results/              experiment outputs: summaries tracked, per-query *.npz in the release (section 8)
 ```
+
+---
+
+## 8. Results and the report's figures
+
+The results behind the final report are in `results/<dataset>/hnsw_faiss_M32_efc200/`, one folder per
+query stream (`test`, `noise_ramp_0.3`, `topic_shift_c20`, `crossmodal_ramp`). Each run folder holds
+`config.json`, `summary.csv` (one row per method and setting, per seed) and, for controller runs,
+`summary_mean.csv` (mean over the three audit seeds). `darth_models/` holds each LightGBM predictor
+(`model.txt`), its metadata and the static-margin calibration.
+
+The per-query files (`perquery.npz`, 85 MB in total) are not in git. Download `results_tar.gz` from the
+repository's **Releases** page and extract it at the repository root; it fills in the same `results/`
+tree. The report's figures and tables are rebuilt from it with:
+
+```
+python scripts/paper/make_figures.py --results results --out figures
+python scripts/paper/make_tables.py  --results results --out tables
+```
+
+Both need numpy, pandas and matplotlib. `make_tables.py` also writes `tables/numbers.json` with every
+number quoted in the report.
+
+| Run folder suffix | Meaning |
+| --- | --- |
+| `_seen-topic_shift_c20` | predictor trained only on queries from the 10 seen clusters (S3) |
+| `_img` | predictor trained on held-out image queries (S2) |
+| `_auditef256`, `_auditef4096` | controller answer key is an efSearch-256 / 4096 search (default 1024) |
+| `_auditexact` | controller answer key is the exact ground truth (cost counted as a brute-force scan) |
+| `_lowt` | GloVe-100 rerun at targets 0.80 / 0.85 / 0.90 |
+| `_gamma0.03`, `_gamma0.3` | ACI step size other than the default 0.1 |
+
