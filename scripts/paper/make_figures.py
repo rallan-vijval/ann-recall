@@ -109,7 +109,7 @@ def fig_margin_forms(out):
     darth = pd.read_csv(path("sift1m", "test", "darth", "k50_ef1024", "summary.csv"))
     cal = pd.read_csv(path("sift1m", "darth_models", "k50_ef1024", "static_calibration.csv"))
     plain = darth[darth.method == "plain"].mean_ndis.iloc[0]
-    fig, axes = plt.subplots(1, 2, figsize=(FULL * 0.62, 1.8), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(COL, 2.1), sharey=True)
     for ax, t in zip(axes, (0.95, 0.99)):
         a = darth[(darth.method == "darth") & np.isclose(darth.target, t)].sort_values("delta")
         s = cal[np.isclose(cal.target, t) & (cal.delta >= 0)].sort_values("delta")
@@ -122,9 +122,10 @@ def fig_margin_forms(out):
         ax.set_title(f"$R_t$ = {t:.2f}", loc="left")
         ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1000:.0f}K"))
         pct(ax)
-    fig.supxlabel("Mean distance computations per query", fontsize=7.5, y=-0.07)
+    fig.supxlabel("Mean distance computations per query", fontsize=7.5, y=-0.04)
     axes[0].set_ylabel("Violation rate")
-    axes[0].legend(loc="upper right", bbox_to_anchor=(1.0, 0.85))
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.55, 1.08))
     save(fig, out, "fig3_margin_forms")
 
 

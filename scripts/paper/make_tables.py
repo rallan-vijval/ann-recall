@@ -135,7 +135,8 @@ def table3(nums):
         rec = dict(darth=darth.violation_rate, darth_ndis=darth.search_ndis)
         for a in (0.05, 0.10):
             st = row(d, t, a, "static", 0.0)
-            cells.append(pct(st.violation_rate))
+            txt = pct(st.violation_rate)
+            cells.append(f"\\textbf{{{txt}}}" if abs(st.violation_rate - a) <= 0.01 else txt)
             rec[f"static_{a}"] = (st.violation_rate, st.search_ndis)
             for rate in (0.01, 0.05, 0.10):
                 ac = row(d, t, a, "aci", rate)
